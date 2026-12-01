@@ -848,7 +848,18 @@ footer{
         <div id="quiz-badge" style="display:inline-block;padding:6px 16px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;"></div>
         <h3 id="quiz-title" style="font-size:20px;font-weight:800;color:var(--white);margin-bottom:10px;line-height:1.3;"></h3>
         <p id="quiz-body" style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.7;margin-bottom:22px;"></p>
-        <div id="quiz-kit-highlight" style="background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.3);border-radius:14px;padding:14px 16px;margin-bottom:20px;text-align:left;"></div>
+        <div id="quiz-kit-highlight" style="color:rgba(255,255,255,.9);font-size:13px;line-height:1.6;background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.3);border-radius:14px;padding:14px 16px;margin-bottom:20px;text-align:left;"></div>
+        <!-- RASPADINHA -->
+        <p id="rasp-label" style="font-size:12px;font-weight:700;color:var(--gold-light);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px;">🎁 Raspe para revelar seu prêmio</p>
+        <div id="rasp-wrap" style="position:relative;width:100%;height:130px;border-radius:16px;overflow:hidden;margin-bottom:18px;touch-action:none;user-select:none;-webkit-user-select:none;">
+          <div id="rasp-prize" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#fff8e6,#f5e2a8);color:var(--dark);text-align:center;padding:10px;">
+            <p style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--green-mid);">Você desbloqueou</p>
+            <p id="rasp-amount" style="font-family:'Playfair Display',serif;font-size:30px;font-weight:800;line-height:1.1;margin:4px 0;"></p>
+            <p id="rasp-sub" style="font-size:12px;font-weight:600;color:#5a4a1e;"></p>
+          </div>
+          <canvas id="rasp-canvas" style="position:absolute;inset:0;width:100%;height:100%;cursor:pointer;"></canvas>
+        </div>
+        <div id="rasp-confetti" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;"></div>
         <p style="font-size:10px;color:rgba(255,255,255,.5);margin-bottom:8px;text-align:center;">🔒 CPF apenas para nota fiscal · Pague só na entrega</p>
         <a id="quiz-result-btn" href="#" target="_blank" class="btn-primary" style="max-width:100%;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--dark);">
           🍃 VER MEUS KITS AGORA
@@ -862,6 +873,10 @@ footer{
 
 <style>
 @keyframes spin { to { transform:rotate(360deg); } }
+@keyframes raspPulse { 0%,100% { transform:scale(1); box-shadow:0 0 0 0 rgba(232,201,109,.6); } 50% { transform:scale(1.03); box-shadow:0 0 0 12px rgba(232,201,109,0); } }
+@keyframes raspFall { to { transform:translateY(420px) rotate(540deg); opacity:0; } }
+.rasp-pulse { animation:raspPulse 1.4s ease-in-out infinite; }
+.rasp-bit { position:absolute; top:-12px; width:8px; height:12px; border-radius:2px; animation:raspFall 1.6s ease-in forwards; }
 @keyframes fadeSlide { from { opacity:0;transform:translateX(20px); } to { opacity:1;transform:translateX(0); } }
 .quiz-dot {
   width:10px;height:10px;border-radius:50%;
@@ -1608,14 +1623,14 @@ function showQuizResult() {
       badgeColor: 'background:rgba(201,168,76,.2);color:var(--gold)',
       title: 'O Kit 2 unidades é o mais escolhido para o seu perfil',
       body: 'Com base nas suas respostas, o Kit 2 unidades é o que melhor equilibra custo e resultado. Você terá estoque para reaplicação — fundamental para manter o liso por mais tempo — e ainda economiza comparado a comprar separado.',
-      kit: '📦 <strong>2 frascos</strong> — 4 a 8 aplicações · Reaplicação garantida · Economia de R$133 · Pague só na entrega'
+      kit: '📦 <strong>2 frascos</strong> — 4 a 8 aplicações · Reaplicação garantida · R$250 (economia de R$48) · Pague só na entrega'
     },
     kit3: {
       badge: '💰 Melhor custo-benefício',
       badgeColor: 'background:rgba(76,175,112,.15);color:#4caf70',
       title: 'O Kit 3 unidades é o mais econômico para quem usa com frequência',
-      body: 'Para quem já usa progressiva regularmente, ter estoque em casa evita ficar sem o produto e ainda reduz o custo por aplicação para menos de R$25. O resultado acumula a cada uso — fios mais lisos e hidratados com o tempo.',
-      kit: '📦 <strong>3 frascos</strong> — 6 a 12 aplicações · R$73 por frasco · Estoque para meses · Pague só na entrega'
+      body: 'Para quem já usa progressiva regularmente, ter estoque em casa evita ficar sem o produto e ainda reduz o custo por aplicação para cerca de R$27. O resultado acumula a cada uso — fios mais lisos e hidratados com o tempo.',
+      kit: '📦 <strong>3 frascos</strong> — 6 a 12 aplicações · R$106,66 por frasco · Economia de R$130 · Estoque para meses · Pague só na entrega'
     }
   };
 
@@ -1647,6 +1662,95 @@ function showQuizResult() {
   }
 
   if(typeof ttq !== 'undefined') ttq.track('ViewContent');
+  raspStart(kit);
+}
+
+// ── RASPADINHA (jogo do quiz) ─────────────────────────────
+var _rasp = { done:false };
+function raspStart(kit){
+  var prizes = {
+    kit1: { amount:'R$28 OFF', sub:'De R$198 por R$170 + Frete grátis' },
+    kit2: { amount:'R$48 OFF', sub:'De R$298 por R$250 + Frete grátis' },
+    kit3: { amount:'R$130 OFF', sub:'De R$450 por R$320 + Frete grátis' }
+  };
+  var pz = prizes[kit] || prizes.kit2;
+  document.getElementById('rasp-amount').textContent = pz.amount;
+  document.getElementById('rasp-sub').textContent = pz.sub;
+  document.getElementById('rasp-label').textContent = '🎁 Raspe para revelar seu prêmio';
+  var btn = document.getElementById('quiz-result-btn');
+  if(btn){ btn.classList.remove('rasp-pulse'); btn.innerHTML = '🍃 VER MEUS KITS AGORA'; }
+  _rasp.done = false;
+
+  var cv = document.getElementById('rasp-canvas');
+  var wrap = document.getElementById('rasp-wrap');
+  cv.style.display = 'block'; cv.style.opacity = '1'; cv.style.transition = '';
+  var dpr = window.devicePixelRatio || 1;
+  var w = wrap.clientWidth, h = wrap.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.globalCompositeOperation = 'source-over';
+  var g = ctx.createLinearGradient(0,0,w,h);
+  g.addColorStop(0,'#b8953f'); g.addColorStop(.5,'#e8c96d'); g.addColorStop(1,'#a9852f');
+  ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = 'rgba(255,255,255,.18)';
+  for(var i=0;i<60;i++){ ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2); }
+  ctx.fillStyle = '#3d2f0c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 17px "DM Sans",sans-serif';
+  ctx.fillText('👆 RASPE AQUI', w/2, h/2 - 10);
+  ctx.font = '500 12px "DM Sans",sans-serif';
+  ctx.fillText('use o dedo ou o mouse', w/2, h/2 + 14);
+  ctx.globalCompositeOperation = 'destination-out';
+
+  var drawing = false, last = null, moves = 0;
+  function pos(e){
+    var r = cv.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    return { x:t.clientX - r.left, y:t.clientY - r.top };
+  }
+  function scratch(p){
+    ctx.lineWidth = 34; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(last ? last.x : p.x, last ? last.y : p.y);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    last = p;
+    if(++moves % 8 === 0) check();
+  }
+  function check(){
+    if(_rasp.done) return;
+    var data = ctx.getImageData(0,0,cv.width,cv.height).data, clear = 0, n = 0;
+    for(var i=3;i<data.length;i+=64){ n++; if(data[i] === 0) clear++; }
+    if(clear / n > 0.45) raspReveal();
+  }
+  cv.onmousedown = cv.ontouchstart = function(e){ e.preventDefault(); drawing = true; last = null; scratch(pos(e)); };
+  cv.onmousemove = cv.ontouchmove = function(e){ if(!drawing) return; e.preventDefault(); scratch(pos(e)); };
+  window.addEventListener('mouseup', function(){ drawing = false; });
+  cv.ontouchend = function(){ drawing = false; check(); };
+}
+
+function raspReveal(){
+  if(_rasp.done) return;
+  _rasp.done = true;
+  var cv = document.getElementById('rasp-canvas');
+  cv.style.transition = 'opacity .4s'; cv.style.opacity = '0';
+  setTimeout(function(){ cv.style.display = 'none'; }, 400);
+  document.getElementById('rasp-label').textContent = '🎉 Prêmio liberado para o seu kit!';
+  var btn = document.getElementById('quiz-result-btn');
+  if(btn){ btn.classList.add('rasp-pulse'); btn.innerHTML = '🎁 RESGATAR MEU PRÊMIO'; }
+  if(navigator.vibrate) navigator.vibrate(80);
+  var box = document.getElementById('rasp-confetti');
+  var colors = ['#e8c96d','#4caf70','#ffffff','#c9a84c','#2d6e47'];
+  for(var i=0;i<40;i++){
+    var b = document.createElement('div');
+    b.className = 'rasp-bit';
+    b.style.left = (Math.random()*100) + '%';
+    b.style.background = colors[i % colors.length];
+    b.style.animationDelay = (Math.random()*.4) + 's';
+    box.appendChild(b);
+  }
+  setTimeout(function(){ box.innerHTML = ''; }, 2200);
+  if(typeof fbq !== 'undefined') fbq('trackCustom','QuizRaspadinha',{kit:_qa.kit});
+  if(typeof ttq !== 'undefined') ttq.track('ClickButton');
 }
 
 function quizReset() {
